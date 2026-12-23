@@ -54,9 +54,9 @@
   <img id="sprRun" src="assets/qingqing_run.png" alt="">
   <img id="sprJump" src="assets/qingqing_jump.png" alt="">
   <img id="sprIdle" src="assets/qingqing_idle.png" alt="">
-  <audio id="sndHello" src="assets/hello_voice.wav" preload="auto"></audio>
-  <audio id="sndJump" src="assets/jump_voice.wav" preload="auto"></audio>
-  <audio id="sndHit" src="assets/hit_voice.wav" preload="auto"></audio>
+  <audio id="sndHello" src="assets/hello_voice.wav" preload="auto" playsinline webkit-playsinline x5-playsinline></audio>
+  <audio id="sndJump" src="assets/jump_voice.wav" preload="auto" playsinline webkit-playsinline x5-playsinline></audio>
+  <audio id="sndHit" src="assets/hit_voice.wav" preload="auto" playsinline webkit-playsinline x5-playsinline></audio>
 </div>
 
 <script>
@@ -211,26 +211,26 @@
   }
   let helloPlayed = false, helloStarted = false;
   function tryAutoHello() {
-    if (helloPlayed || helloStarted) return;
-    helloStarted = true;
+    if (helloPlayed) return;
+    if (actx && actx.state === 'running' && playBuf('hello', 1)) { helloPlayed = true; helloStarted = true; return; }
     try {
+      if (SND.hello.readyState < 2) return;
       SND.hello.currentTime = AUDIO_OFFSET.hello;
       const p = SND.hello.play();
-      if (p && p.then) p.then(function () { helloPlayed = true; }).catch(function () { helloStarted = false; });
-      else helloPlayed = true;
+      if (p && p.then) p.then(function () { helloPlayed = true; helloStarted = true; }).catch(function () { helloStarted = false; });
+      else { helloPlayed = true; helloStarted = true; }
     } catch (e) { helloStarted = false; }
   }
   function playHello() {
     if (helloPlayed) return;
     ensureAudio();
     if (playBuf('hello', 1)) { helloPlayed = true; helloStarted = true; return; }
-    if (helloStarted) return;
     helloStarted = true;
     try {
       SND.hello.currentTime = AUDIO_OFFSET.hello;
       const p = SND.hello.play();
-      if (p && p.then) p.then(function () { helloPlayed = true; }).catch(function () { helloStarted = false; });
-      else helloPlayed = true;
+      if (p && p.then) p.then(function () { helloPlayed = true; helloStarted = true; }).catch(function () { helloStarted = false; });
+      else { helloPlayed = true; helloStarted = true; }
     } catch (e) { helloStarted = false; }
   }
   function playJump() {
@@ -816,10 +816,28 @@
   }
 
   resetRun();
-  // 一进页面就创建音频上下文并把三条语音解码缓存，开场语音立刻尝试播放（手机端被拦截时首次点屏幕立即补播）
+  // 一进页面就创建音频上下文并缓存语音，开场“大家好我是芝芝”自动播放
   ensureAudio();
   prefetchAudio();
-  tryAutoHello();
+  function autoHelloBurst() { tryAutoHello(); }
+  // 微信内置浏览器允许在 WeixinJSBridge 就绪后自动播放
+  function unlockWeChatAudio() {
+    tryAutoHello();
+    try {
+      if (window.WeixinJSBridge && window.WeixinJSBridge.invoke) {
+        window.WeixinJSBridge.invoke('getNetworkType', {}, function () { tryAutoHello(); });
+      }
+    } catch (e) {}
+  }
+  if (window.WeixinJSBridge) unlockWeChatAudio();
+  document.addEventListener('WeixinJSBridgeReady', unlockWeChatAudio, false);
+  document.addEventListener('visibilitychange', function () { if (!document.hidden) autoHelloBurst(); });
+  window.addEventListener('load', autoHelloBurst);
+  SND.hello.addEventListener('canplaythrough', autoHelloBurst);
+  autoHelloBurst();
+  setTimeout(autoHelloBurst, 250);
+  setTimeout(autoHelloBurst, 800);
+  setTimeout(autoHelloBurst, 1600);
   requestAnimationFrame(frame);
 })();
 </script>
