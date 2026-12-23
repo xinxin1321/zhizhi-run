@@ -356,12 +356,21 @@
   }
 
   const stage = document.getElementById('stage');
-  // 游戏真正开始的那一下才播开场语音，避免第一跳才响
+  // 菜单阶段不在 pointerdown 里开局/播音（手机端手指抬起时的 touchend/click 才是可靠的播音时机）
   stage.addEventListener('pointerdown', e => {
+    if (state === ST.MENU) return;
     e.preventDefault();
     holding = true;
     onPress();
   }, { passive: false });
+  function startFromMenu() {
+    if (state !== ST.MENU) return;
+    ensureAudio();
+    start();
+    playHello();
+  }
+  stage.addEventListener('touchend', startFromMenu, { passive: true });
+  stage.addEventListener('click', startFromMenu);
   window.addEventListener('pointerup', () => { holding = false; });
   window.addEventListener('pointercancel', () => { holding = false; });
 
@@ -369,7 +378,7 @@
     if (e.repeat) return;
     const k = e.key;
     if (state === ST.MENU) {
-      if (k === ' ' || k === 'ArrowUp' || k === 'w' || k === 'W' || k === 'Enter') { e.preventDefault(); ensureAudio(); if (!helloPlayed) playHello(); start(); }
+      if (k === ' ' || k === 'ArrowUp' || k === 'w' || k === 'W' || k === 'Enter') { e.preventDefault(); startFromMenu(); }
     } else if (state === ST.PLAYING) {
       if (k === ' ' || k === 'ArrowUp' || k === 'w' || k === 'W') { e.preventDefault(); holding = true; ensureAudio(); doJump(); }
       else if (k === 'p' || k === 'P' || k === 'Escape') { state = ST.PAUSED; }
