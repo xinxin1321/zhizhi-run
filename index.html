@@ -223,14 +223,23 @@
   function playHello() {
     if (helloPlayed) return;
     ensureAudio();
-    if (playBuf('hello', 1)) { helloPlayed = true; helloStarted = true; return; }
-    helloStarted = true;
+    // 优先用 HTMLAudio 在用户手势里直接播放（手机微信最稳），失败再用 WebAudio 缓冲
     try {
+      SND.hello.pause();
       SND.hello.currentTime = AUDIO_OFFSET.hello;
+      SND.hello.volume = 1;
       const p = SND.hello.play();
-      if (p && p.then) p.then(function () { helloPlayed = true; helloStarted = true; }).catch(function () { helloStarted = false; });
-      else { helloPlayed = true; helloStarted = true; }
-    } catch (e) { helloStarted = false; }
+      helloStarted = true;
+      if (p && p.then) {
+        p.then(function () { helloPlayed = true; }).catch(function () {
+          if (playBuf('hello', 1)) { helloPlayed = true; helloStarted = true; }
+          else helloStarted = false;
+        });
+      } else { helloPlayed = true; }
+    } catch (e) {
+      if (playBuf('hello', 1)) { helloPlayed = true; helloStarted = true; }
+      else helloStarted = false;
+    }
   }
   function playJump() {
     ensureAudio();
@@ -335,8 +344,8 @@
   function onPress() {
     ensureAudio();
     if (state === ST.MENU) {
-      if (!helloPlayed) playHello();
       start();
+      if (!helloPlayed) playHello();
     } else if (state === ST.PLAYING) {
       doJump();
     } else if (state === ST.PAUSED) {
@@ -347,13 +356,7 @@
   }
 
   const stage = document.getElementById('stage');
-  // 手机端第一次触碰屏幕的瞬间就解锁音频并立即播放开场语音（不等起跳）
-  function unlockAndGreet() {
-    ensureAudio();
-    if (state === ST.MENU && !helloPlayed) playHello();
-  }
-  window.addEventListener('pointerdown', unlockAndGreet, true);
-  window.addEventListener('touchstart', unlockAndGreet, { capture: true, passive: true });
+  // 游戏真正开始的那一下才播开场语音，避免第一跳才响
   stage.addEventListener('pointerdown', e => {
     e.preventDefault();
     holding = true;
