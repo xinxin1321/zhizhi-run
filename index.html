@@ -221,10 +221,11 @@
     } catch (e) { helloStarted = false; }
   }
   function playHello() {
-    if (helloPlayed || helloStarted) return;
-    helloStarted = true;
+    if (helloPlayed) return;
     ensureAudio();
-    if (playBuf('hello', 1)) { helloPlayed = true; return; }
+    if (playBuf('hello', 1)) { helloPlayed = true; helloStarted = true; return; }
+    if (helloStarted) return;
+    helloStarted = true;
     try {
       SND.hello.currentTime = AUDIO_OFFSET.hello;
       const p = SND.hello.play();
