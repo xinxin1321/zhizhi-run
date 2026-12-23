@@ -214,7 +214,6 @@
     if (helloPlayed) return;
     if (actx && actx.state === 'running' && playBuf('hello', 1)) { helloPlayed = true; helloStarted = true; return; }
     try {
-      if (SND.hello.readyState < 2) return;
       SND.hello.currentTime = AUDIO_OFFSET.hello;
       const p = SND.hello.play();
       if (p && p.then) p.then(function () { helloPlayed = true; helloStarted = true; }).catch(function () { helloStarted = false; });
