@@ -153,8 +153,8 @@
   // ====================== 声音 ======================
   let actx = null;
   const AUDIO_SRC = { hello: SND.hello.src, jump: SND.jump.src, hit: SND.hit.src };
-  // 三条语音开头有 20~25ms 静音，直接跳过，让声音在起跳/开始的瞬间就出来
-  const AUDIO_OFFSET = { hello: 0.024, jump: 0.022, hit: 0 };
+  // 三条语音开头的静音直接跳过，让声音在起跳/开始的瞬间就出来（跳跃语音已裁掉“嘟”声，从头就是嘿咻）
+  const AUDIO_OFFSET = { hello: 0.024, jump: 0, hit: 0 };
   const audioRaw = {};
   const audioBufs = {};
   function decodeAudio(name, buf) {
@@ -209,25 +209,28 @@
       o.start(t); o.stop(t + dur + 0.02);
     } catch (e) {}
   }
-  let helloPlayed = false;
+  let helloPlayed = false, helloStarted = false;
   function tryAutoHello() {
-    if (helloPlayed) return;
+    if (helloPlayed || helloStarted) return;
+    helloStarted = true;
     try {
       SND.hello.currentTime = AUDIO_OFFSET.hello;
       const p = SND.hello.play();
-      if (p && p.then) p.then(function () { helloPlayed = true; }).catch(function () {});
+      if (p && p.then) p.then(function () { helloPlayed = true; }).catch(function () { helloStarted = false; });
       else helloPlayed = true;
-    } catch (e) {}
+    } catch (e) { helloStarted = false; }
   }
   function playHello() {
+    if (helloPlayed || helloStarted) return;
+    helloStarted = true;
     ensureAudio();
     if (playBuf('hello', 1)) { helloPlayed = true; return; }
     try {
       SND.hello.currentTime = AUDIO_OFFSET.hello;
       const p = SND.hello.play();
-      if (p && p.then) p.then(function () { helloPlayed = true; }).catch(function () {});
+      if (p && p.then) p.then(function () { helloPlayed = true; }).catch(function () { helloStarted = false; });
       else helloPlayed = true;
-    } catch (e) {}
+    } catch (e) { helloStarted = false; }
   }
   function playJump() {
     ensureAudio();
@@ -344,6 +347,13 @@
   }
 
   const stage = document.getElementById('stage');
+  // 手机端第一次触碰屏幕的瞬间就解锁音频并立即播放开场语音（不等起跳）
+  function unlockAndGreet() {
+    ensureAudio();
+    if (state === ST.MENU && !helloPlayed) playHello();
+  }
+  window.addEventListener('pointerdown', unlockAndGreet, true);
+  window.addEventListener('touchstart', unlockAndGreet, { capture: true, passive: true });
   stage.addEventListener('pointerdown', e => {
     e.preventDefault();
     holding = true;
